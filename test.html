@@ -23491,6 +23491,704 @@ RULES: 24-hour HH:MM, blocks in order, no overlaps, inside the window, 5 to 12 b
 })();
 </script>
 <!-- ============================================================
+  POLISH PRO (GRITGO)
+  Paste this <script> block at the very end of your file, before </html>
+  (after insights-pro).
+
+  1) Generated habits get numbers 1, 2, 3...
+  2) Success Rate / Trends show 4 rows then scroll; Weekly Progress shows 7 rows then scrolls
+  3) Spinner habits disappear from your list once ticked or "Mark as Done"
+  4) Today's Journal: prompts, word count, writing streak, 7-day dots
+  5) Chat Appearance: live preview, presets, gradients, bubble shape, text size
+  6) Achievements: levels + XP + 19 badges with progress
+  7) Extras: Backup File (download / restore) and a "Next up" strip on the dashboard
+  All text inside the app is English.
+============================================================ -->
+<script>
+(function polishPro() {
+  'use strict';
+  if (window.__polishProLoaded) return;
+  window.__polishProLoaded = true;
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const toast = m => (typeof showToast === 'function' ? showToast(m) : alert(m));
+  const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const pad = n => String(n).padStart(2, '0');
+  const keyShift = (k, n) => { const d = new Date(k + 'T00:00:00'); d.setDate(d.getDate() + n); return getDateKey(d); };
+  const habits = () => challengeData.habits || [];
+  const logOf = k => challengeData.habitLogs[k] || {};
+  const doneOn = k => { const l = logOf(k); return habits().filter(h => l[h.id] === true).length; };
+  const startK = () => normalizeDate(challengeData.startDate);
+  const litKey = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  function allKeys() { const out = [], t = getDateKey(); let k = startK(), n = 0; while (k <= t && n < 900) { out.push(k); k = keyShift(k, 1); n++; } return out; }
+  function refreshUI() {
+    localStorage.setItem('challengeData', JSON.stringify(challengeData));
+    ['renderHabits', 'renderTodayHabits', 'renderHeatmap', 'updateStats'].forEach(f => { try { if (typeof window[f] === 'function') window[f](); } catch (e) {} });
+    const ex = $('extrasModal');
+    if (ex && ex.classList.contains('active') && typeof renderExtras === 'function') { try { renderExtras(); } catch (e) {} }
+  }
+
+  const IC = {
+    star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+    target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    gem: '<path d="M6 3h12l4 6-10 13L2 9z"/>',
+    drop: '<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>',
+    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    spin: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+    lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    dl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    up: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+    img: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+    palette: '<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>'
+  };
+  const ic = (k, s) => `<svg width="${s || 14}" height="${s || 14}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
+
+  // ------------------------------------------------------------
+  // CSS
+  // ------------------------------------------------------------
+  const st = document.createElement('style');
+  st.textContent = `
+    .ip-scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px}
+    .ip-scroll::-webkit-scrollbar{width:3px}
+    .ip-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:3px}
+    .ag-n{width:20px;height:20px;border-radius:7px;background:rgba(255,255,255,.08);color:#9aa0a6;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+    /* shared mini UI (in case insights-pro is not present) */
+    .pp-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px}
+    .pp-h{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;color:var(--app-text,#e8eaed)}
+    .pp-h svg{color:var(--ac,var(--app-accent,#00e5ff))}
+    .pp-mini{display:flex;align-items:center;gap:4px;padding:3px 9px;border-radius:9px;border:1px solid var(--ac,#4aaa4a);background:transparent;color:var(--ac,#4aaa4a);font-size:10px;font-weight:800;cursor:pointer}
+    .pp-chips{display:flex;gap:5px;overflow-x:auto;padding:4px 0 6px}
+    .pp-chips button{flex-shrink:0;padding:4px 10px;border-radius:14px;border:1px solid #2a3142;background:#0f1419;color:#c3c9d1;font-size:10px;cursor:pointer;white-space:nowrap}
+    .pp-seg{display:flex;gap:4px}
+    .pp-seg button{flex:1;padding:5px 3px;border-radius:8px;border:1px solid #2a3142;background:transparent;color:#9aa0a6;font-size:10px;font-weight:bold;cursor:pointer}
+    .pp-seg button.on{border-color:var(--app-accent,#00e5ff);color:var(--app-accent,#00e5ff);background:rgba(0,229,255,.1)}
+    .pp-lbl{font-size:9px;font-weight:800;color:#9aa0a6;text-transform:uppercase;letter-spacing:.7px;margin:8px 0 4px}
+
+    /* journal */
+    #dailyJournalInput{min-height:84px!important;resize:none;border-radius:10px!important;font-size:13px!important;padding:9px 11px!important}
+    .jn-foot{display:flex;justify-content:space-between;font-size:10px;color:#9aa0a6;margin:-4px 2px 8px}
+    .jn-foot b{color:var(--app-text,#e8eaed)}
+    .jn-week{display:flex;justify-content:space-between;gap:4px;margin-top:10px}
+    .jn-week div{flex:1;text-align:center;font-size:8px;color:#9aa0a6}
+    .jn-week i{display:block;width:100%;height:14px;border-radius:5px;background:#1a1f2e;border:1px solid #2a3142;margin-bottom:2px}
+    .jn-week i.on{background:#4aaa4a;border-color:#4aaa4a;box-shadow:0 0 6px rgba(74,170,74,.6)}
+    .jn-week .t{color:var(--app-accent,#00e5ff);font-weight:800}
+
+    /* chat appearance */
+    #chatThemeModal .modal-box{max-width:380px!important;padding:14px!important;border-radius:20px!important;max-height:92vh}
+    .cp-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+    .cp-top h2{margin:0!important;font-size:16px!important;display:flex;align-items:center;gap:7px;color:var(--app-text,#e8eaed)!important;justify-content:flex-start!important}
+    .cp-prev{border-radius:14px;padding:10px;min-height:92px;display:flex;flex-direction:column;gap:7px;border:1px solid #2a3142;background-size:cover;background-position:center;transition:background .3s}
+    .cp-b{max-width:78%;padding:7px 11px;line-height:1.4;font-size:var(--cb-fs,13px);border-radius:var(--cb-r,18px)}
+    .cp-b.ai{align-self:flex-start;background:var(--ai-bg);color:var(--ai-text);border:1px solid var(--ai-border);border-bottom-left-radius:calc(var(--cb-r,18px)*.3)}
+    .cp-b.user{align-self:flex-end;background:var(--user-bg);color:var(--user-text);border-bottom-right-radius:calc(var(--cb-r,18px)*.3)}
+    .cp-pre{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px}
+    .cp-pre button{flex-shrink:0;padding:5px 11px;border-radius:12px;border:1px solid #2a3142;background:#0f1419;color:#e8eaed;font-size:10px;font-weight:bold;cursor:pointer}
+    .cp-dots{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+    .cp-dots button{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.25);cursor:pointer;padding:0}
+    .cp-dots button.sel{border-color:var(--app-accent,#00e5ff);box-shadow:0 0 8px var(--app-accent,#00e5ff)}
+    .cp-btns{display:flex;gap:6px;margin-top:6px}
+    .cp-btns button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 4px;border-radius:9px;border:1px solid #2a3142;background:#0f1419;color:#c3c9d1;font-size:10px;font-weight:bold;cursor:pointer}
+    .cp-foot{display:flex;gap:8px;margin-top:10px}
+    .cp-foot button{flex:1;padding:9px;border:none;border-radius:10px;font-weight:800;font-size:12px;cursor:pointer}
+    #aiModal #miniChatHistory .chat-bubble{border-radius:var(--cb-r,18px)!important;font-size:var(--cb-fs,13px)!important}
+    #aiModal #miniChatHistory .chat-bubble.user{border-bottom-right-radius:calc(var(--cb-r,18px)*.3)!important}
+    #aiModal #miniChatHistory .chat-bubble.ai{border-bottom-left-radius:calc(var(--cb-r,18px)*.3)!important}
+
+    /* achievements */
+    .ac2-lv{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:linear-gradient(135deg,rgba(155,89,182,.2),rgba(0,229,255,.08));border:1px solid rgba(214,161,240,.35);margin-bottom:8px}
+    .ac2-hex{width:42px;height:42px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;color:#fff;border-radius:12px;background:linear-gradient(135deg,#9b59b6,#00e5ff);box-shadow:0 0 14px rgba(155,89,182,.5)}
+    .ac2-mid{flex:1;min-width:0}
+    .ac2-mid b{display:block;font-size:13px;color:var(--app-text,#e8eaed)}
+    .ac2-mid small{font-size:9px;color:#9aa0a6}
+    .ac2-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;margin:3px 0}
+    .ac2-bar i{display:block;height:100%;background:linear-gradient(90deg,#9b59b6,#00e5ff);border-radius:3px}
+    #badgesGrid{display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:6px!important}
+    .bd{padding:7px 3px 5px;border-radius:10px;text-align:center;background:#0f1419;border:1px solid #2a3142;cursor:pointer}
+    .bd.on{border-color:var(--app-accent,#00e5ff);box-shadow:0 0 9px rgba(0,229,255,.25);background:rgba(0,229,255,.05)}
+    .bd svg{width:20px;height:20px;stroke:#5a6272;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .bd.on svg{stroke:var(--app-accent,#00e5ff)}
+    .bd b{display:block;font-size:8px;color:#9aa0a6;margin-top:3px;line-height:1.15;min-height:18px}
+    .bd.on b{color:var(--app-text,#e8eaed)}
+    .bd .pr{height:3px;border-radius:2px;background:rgba(255,255,255,.08);margin:3px 4px 0;overflow:hidden}
+    .bd .pr i{display:block;height:100%;background:var(--app-accent,#00e5ff)}
+    .bd small{font-size:8px;color:#6a7280}
+    .ac2-more{width:100%;margin-top:6px;padding:6px;border-radius:9px;border:1px solid #2a3142;background:transparent;color:var(--app-accent,#00e5ff);font-size:10px;font-weight:bold;cursor:pointer}
+
+    /* next up strip */
+    .nu-strip{display:flex;align-items:center;gap:8px;padding:7px 12px;margin:0 0 10px;border-radius:12px;cursor:pointer;
+      background:linear-gradient(135deg,rgba(0,229,255,.1),rgba(155,89,182,.08));border:1px solid rgba(0,229,255,.3)}
+    .nu-strip b{font-size:12px;color:var(--app-text,#e8eaed);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .nu-strip small{font-size:10px;color:#9aa0a6;white-space:nowrap}
+    .nu-dot{width:8px;height:8px;border-radius:50%;background:var(--app-accent,#00e5ff);box-shadow:0 0 8px var(--app-accent,#00e5ff);flex-shrink:0;animation:nuPulse 1.6s ease-in-out infinite}
+    @keyframes nuPulse{50%{opacity:.35}}
+
+    /* backup sheet */
+    #bkModal{z-index:9700;padding:0;background:rgba(0,0,0,.8);backdrop-filter:blur(8px);align-items:flex-end}
+    .bk-sheet{width:100%;max-width:500px;background:linear-gradient(160deg,var(--app-card,#1a1f2e),var(--app-bg,#0f1419));border-radius:22px 22px 0 0;border:1px solid rgba(0,229,255,.3);padding:16px;animation:slideUp .3s ease-out}
+    .bk-sheet h3{font-size:16px;color:var(--app-text,#e8eaed);margin-bottom:2px}
+    .bk-sheet p{font-size:11px;color:#9aa0a6;margin-bottom:12px;line-height:1.5}
+    .bk-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px;border-radius:11px;font-weight:800;font-size:13px;cursor:pointer;margin-bottom:8px;border:1px solid var(--app-accent,#00e5ff);background:rgba(0,229,255,.1);color:var(--app-accent,#00e5ff)}
+    .bk-btn.sec{border-color:#4aaa4a;background:rgba(74,170,74,.1);color:#4aaa4a}
+    .bk-btn.cl{border-color:#2a3142;background:#2a3142;color:#e8eaed}
+  `;
+  document.head.appendChild(st);
+
+  // ============================================================
+  // 1) NUMBERS ON GENERATED HABITS
+  // ============================================================
+  function numberCards() {
+    const out = $('agOut');
+    if (!out) return;
+    out.querySelectorAll('.ag-card').forEach((c, i) => {
+      let n = c.querySelector('.ag-n');
+      if (!n) { n = document.createElement('span'); n.className = 'ag-n'; const cb = c.querySelector('input'); if (cb) cb.insertAdjacentElement('afterend', n); }
+      n.textContent = i + 1;
+    });
+  }
+
+  // ============================================================
+  // 2) ROW LIMITS WITH SCROLL
+  // ============================================================
+  function wrapScroll(container, test, maxH) {
+    if (!container || container.querySelector(':scope > .ip-scroll')) return;
+    const rows = [...container.children].filter(test);
+    if (!rows.length) return;
+    const w = document.createElement('div');
+    w.className = 'ip-scroll';
+    w.style.maxHeight = maxH + 'px';
+    rows[0].before(w);
+    rows.forEach(r => w.appendChild(r));
+    w.scrollTop = +(container.dataset.sy || 0);
+    w.addEventListener('scroll', () => { container.dataset.sy = w.scrollTop; });
+  }
+  function watch(id, test, maxH, numbered) {
+    let tries = 0;
+    const iv = setInterval(() => {
+      const el = $(id);
+      if (!el && ++tries < 30) return;
+      clearInterval(iv);
+      if (!el) return;
+      const go = () => wrapScroll(el, test, maxH);
+      go();
+      new MutationObserver(go).observe(el, { childList: true });
+    }, 1000);
+  }
+  watch('successRateList', el => el.classList.contains('sr-row') || el.classList.contains('sr-ex'), 188);
+  watch('htPro', el => el.classList.contains('ht-row'), 164);
+  watch('weeklyProgressList', el => el.classList.contains('wk-mx') && !el.classList.contains('wk-hd'), 192);
+
+  (function watchGen() {
+    let tries = 0;
+    const iv = setInterval(() => {
+      const out = $('agOut');
+      if (!out && ++tries < 30) return;
+      clearInterval(iv);
+      if (!out) return;
+      numberCards();
+      new MutationObserver(numberCards).observe(out, { childList: true });
+    }, 1000);
+  })();
+
+  // ============================================================
+  // 3) SPINNER HABITS DISAPPEAR WHEN DONE
+  // ============================================================
+  const removing = new Set();
+  function spinState(h) {
+    const saved = lsGet('gritgo_daily_spin_' + litKey(), null);
+    const ticked = logOf(getDateKey())[h.id] === true;
+    const marked = !!(saved && saved.habitId === h.id && saved.isDone);
+    return ticked || marked;
+  }
+  function cleanSpin() {
+    try {
+      habits().filter(h => h.category === 'Challenge').forEach(h => {
+        if (!spinState(h) || removing.has(h.id)) return;
+        removing.add(h.id);
+        const ticked = logOf(getDateKey())[h.id] === true;
+        setTimeout(() => {
+          removing.delete(h.id);
+          if (!spinState(h)) return;                         // un-ticked in the meantime
+          const i = challengeData.habits.findIndex(x => x.id === h.id);
+          if (i < 0) return;
+          challengeData.habits.splice(i, 1);
+          const done = lsGet('gritgo_spin_done', []);
+          done.push({ date: getDateKey(), text: h.name });
+          lsSet('gritgo_spin_done', done.slice(-200));
+          refreshUI();
+          toast('Challenge done! Removed from your list.');
+        }, ticked ? 900 : 150);
+      });
+    } catch (e) {}
+  }
+  setInterval(cleanSpin, 1500);
+
+  // ============================================================
+  // 4) TODAY'S JOURNAL
+  // ============================================================
+  const PROMPTS = ['What went well?', 'What was hard?', 'I am grateful for...', 'Tomorrow I will...', 'Lesson learned:', 'I am proud of...'];
+  function jnStreak() {
+    const notes = challengeData.notes || {};
+    let k = getDateKey(), s = 0;
+    if (!notes[k]) k = keyShift(k, -1);
+    while (notes[k] && s < 400) { s++; k = keyShift(k, -1); }
+    return s;
+  }
+  function jnRefresh() {
+    const ta = $('dailyJournalInput');
+    if (!ta || !$('jnCount')) return;
+    const words = (ta.value.trim().match(/\S+/g) || []).length;
+    $('jnCount').innerHTML = `<b>${words}</b> word${words === 1 ? '' : 's'}`;
+    const s = jnStreak();
+    $('jnStreak').innerHTML = s ? `Writing streak: <b>${s}</b> day${s > 1 ? 's' : ''}` : 'Write today to start a streak';
+    const notes = challengeData.notes || {}, today = getDateKey();
+    let w = '';
+    for (let i = 6; i >= 0; i--) {
+      const k = keyShift(today, -i);
+      w += `<div class="${i === 0 ? 't' : ''}"><i class="${notes[k] ? 'on' : ''}"></i>${new Date(k + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short' }).charAt(0)}</div>`;
+    }
+    $('jnWeek').innerHTML = w;
+  }
+  function buildJournal() {
+    const ta = $('dailyJournalInput');
+    if (!ta) return;
+    const sec = ta.closest('.extras-section');
+    if (!sec || sec.dataset.jn) return;
+    sec.dataset.jn = '1';
+
+    const chips = document.createElement('div');
+    chips.className = 'pp-chips';
+    chips.innerHTML = PROMPTS.map(p => `<button type="button" data-p="${esc(p)}">${esc(p)}</button>`).join('');
+    ta.insertAdjacentElement('beforebegin', chips);
+    chips.addEventListener('click', e => {
+      const b = e.target.closest('[data-p]');
+      if (!b) return;
+      if (ta.disabled) { toast('Tap Edit to write'); return; }
+      const t = ta.value;
+      ta.value = (t && !t.endsWith('\n') ? t + '\n' : t) + b.dataset.p + ' ';
+      ta.focus();
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    const foot = document.createElement('div');
+    foot.className = 'jn-foot';
+    foot.innerHTML = '<span id="jnCount"></span><span id="jnStreak"></span>';
+    ta.insertAdjacentElement('afterend', foot);
+
+    const wk = document.createElement('div');
+    wk.id = 'jnWeek';
+    wk.className = 'jn-week';
+    const resp = $('journalAiResponse');
+    (resp || $('saveJournalBtn')).insertAdjacentElement('afterend', wk);
+
+    const eb = $('editJournalBtn');
+    if (eb) {
+      eb.insertAdjacentHTML('beforebegin', '<button id="jnHist" class="pp-mini" type="button" style="margin-right:6px">History</button>');
+      $('jnHist').onclick = () => { const h = $('openHistoryBtn'); if (h) h.click(); };
+    }
+    ta.addEventListener('input', jnRefresh);
+    document.addEventListener('click', e => { if (e.target.closest('#saveJournalBtn,#editJournalBtn')) setTimeout(jnRefresh, 500); });
+    jnRefresh();
+  }
+
+  // ============================================================
+  // 5) CHAT APPEARANCE
+  // ============================================================
+  const PRESETS = [
+    { n: 'Aqua Night', bg: '#0f1419', userBg: 'linear-gradient(135deg,#00e5ff,#0088cc)', userText: '#05080f', aiBg: '#1a1f2e', aiText: '#e8eaed', aiBorder: '#2a3142' },
+    { n: 'Purple Haze', bg: '#1e1b2e', userBg: 'linear-gradient(135deg,#9b59b6,#8e44ad)', userText: 'white', aiBg: '#2a2540', aiText: '#f0e8ff', aiBorder: '#3d3660' },
+    { n: 'Sunset', bg: '#1a0f14', userBg: 'linear-gradient(135deg,#ff6b4a,#e84393)', userText: 'white', aiBg: '#2b1a22', aiText: '#ffe8ee', aiBorder: '#4a2a38' },
+    { n: 'Forest', bg: '#0b1a12', userBg: 'linear-gradient(135deg,#2ecc71,#1e8449)', userText: '#05080f', aiBg: '#14281d', aiText: '#e8fce8', aiBorder: '#1e4630' },
+    { n: 'Ocean', bg: '#0a192f', userBg: 'linear-gradient(135deg,#4a9eff,#2a52be)', userText: 'white', aiBg: '#112240', aiText: '#e0f0ff', aiBorder: '#1e3a66' },
+    { n: 'Light', bg: '#f0f2f5', userBg: 'linear-gradient(135deg,#4a9eff,#2a7fdb)', userText: 'white', aiBg: '#ffffff', aiText: '#1a1f2e', aiBorder: '#d1d5db' }
+  ];
+  const GRADS = ['linear-gradient(160deg,#0f2027,#2c5364)', 'linear-gradient(160deg,#1a0033,#0d001a)', 'linear-gradient(160deg,#2b1055,#7597de)', 'linear-gradient(160deg,#134e5e,#71b280)', 'linear-gradient(160deg,#3a1c71,#d76d77)', 'linear-gradient(160deg,#0f0c29,#302b63)'];
+  const SOLIDS = ['#0f1419', '#1e1b2e', '#0a192f', '#1a1c29', '#0b1a12', '#1a0f14'];
+  const SHAPES = [['Round', 18], ['Soft', 12], ['Sharp', 4], ['Pill', 24]];
+  const SIZES = [['S', 12], ['M', 13], ['L', 15]];
+
+  const themeSave = () => { localStorage.setItem('gritgo_chat_theme', JSON.stringify(chatTheme)); };
+  function applyExtra() {
+    const c = $('miniChatHistory');
+    if (!c || typeof chatTheme === 'undefined') return;
+    c.style.setProperty('--cb-r', (chatTheme.radius || 18) + 'px');
+    c.style.setProperty('--cb-fs', (chatTheme.fontSize || 13) + 'px');
+    if (chatTheme.bgImage) {
+      const v = Math.round(255 * (1 - (chatTheme.dim || 0) / 100));
+      c.style.backgroundColor = `rgb(${v},${v},${v})`;
+      c.style.backgroundBlendMode = 'multiply';
+    } else {
+      c.style.backgroundBlendMode = 'normal';
+      if (chatTheme.bgGrad) c.style.backgroundImage = chatTheme.bgGrad;
+    }
+  }
+  function cpPreview() {
+    const p = $('cpPrev');
+    if (!p || typeof chatTheme === 'undefined') return;
+    p.style.setProperty('--user-bg', chatTheme.userBg);
+    p.style.setProperty('--user-text', chatTheme.userText);
+    p.style.setProperty('--ai-bg', chatTheme.aiBg);
+    p.style.setProperty('--ai-text', chatTheme.aiText);
+    p.style.setProperty('--ai-border', chatTheme.aiBorder);
+    p.style.setProperty('--cb-r', (chatTheme.radius || 18) + 'px');
+    p.style.setProperty('--cb-fs', (chatTheme.fontSize || 13) + 'px');
+    if (chatTheme.bgImage) {
+      const v = Math.round(255 * (1 - (chatTheme.dim || 0) / 100));
+      p.style.backgroundImage = `url(${chatTheme.bgImage})`;
+      p.style.backgroundColor = `rgb(${v},${v},${v})`;
+      p.style.backgroundBlendMode = 'multiply';
+    } else {
+      p.style.backgroundBlendMode = 'normal';
+      p.style.backgroundImage = chatTheme.bgGrad || 'none';
+      p.style.backgroundColor = chatTheme.bg;
+    }
+    const dr = $('cpDimRow');
+    if (dr) dr.style.display = chatTheme.bgImage ? 'block' : 'none';
+    document.querySelectorAll('#cpShape button').forEach(b => b.classList.toggle('on', +b.dataset.v === (chatTheme.radius || 18)));
+    document.querySelectorAll('#cpSize button').forEach(b => b.classList.toggle('on', +b.dataset.v === (chatTheme.fontSize || 13)));
+  }
+  function cpCommit() { themeSave(); try { applyChatTheme(); } catch (e) {} applyExtra(); cpPreview(); }
+
+  function buildChatTheme() {
+    const m = $('chatThemeModal');
+    if (!m || typeof chatTheme === 'undefined') return;
+    const box = m.querySelector('.modal-box');
+    if (!box || box.dataset.cp) return;
+    box.dataset.cp = '1';
+    box.removeAttribute('style');
+    box.innerHTML = `
+      <div class="cp-top"><h2>${ic('palette', 18)} Chat Appearance</h2></div>
+      <div id="cpPrev" class="cp-prev"><div class="cp-b ai">How can I help you today?</div><div class="cp-b user">Plan my day please</div></div>
+
+      <div class="pp-lbl">Presets</div>
+      <div class="cp-pre" id="cpPre">${PRESETS.map((p, i) => `<button type="button" data-i="${i}">${p.n}</button>`).join('')}</div>
+
+      <div class="pp-lbl">Background</div>
+      <div class="cp-dots" id="cpBg">
+        ${SOLIDS.map(c => `<button type="button" data-s="${c}" style="background:${c}"></button>`).join('')}
+        ${GRADS.map(g => `<button type="button" data-g="${g}" style="background:${g}"></button>`).join('')}
+      </div>
+      <div class="cp-btns">
+        <button id="cpGallery" type="button">${ic('img')} Gallery image</button>
+        <button id="cpRmImg" type="button">Remove image</button>
+      </div>
+      <input type="file" id="cpFile" accept="image/*" style="display:none">
+      <div id="cpDimRow" style="display:none"><div class="pp-lbl">Image dimming</div><input id="cpDim" type="range" min="0" max="70" value="0" style="width:100%;accent-color:var(--app-accent,#00e5ff)"></div>
+
+      <div class="pp-lbl">Bubble colors</div>
+      <div class="cp-btns">
+        <button id="cpUserCol" type="button">Your bubble</button>
+        <button id="cpAiCol" type="button">AI bubble</button>
+      </div>
+
+      <div class="pp-lbl">Bubble shape</div>
+      <div class="pp-seg" id="cpShape">${SHAPES.map(([n, v]) => `<button type="button" data-v="${v}">${n}</button>`).join('')}</div>
+      <div class="pp-lbl">Text size</div>
+      <div class="pp-seg" id="cpSize">${SIZES.map(([n, v]) => `<button type="button" data-v="${v}">${n}</button>`).join('')}</div>
+
+      <div class="cp-foot">
+        <button id="cpReset" type="button" style="background:#ff6b4a;color:#fff">Reset</button>
+        <button id="cpDone" type="button" style="background:var(--app-accent,#00e5ff);color:#05080f">Done</button>
+      </div>`;
+
+    $('cpPre').addEventListener('click', e => {
+      const b = e.target.closest('[data-i]');
+      if (!b) return;
+      Object.assign(chatTheme, PRESETS[+b.dataset.i], { bgImage: null, bgGrad: null });
+      delete chatTheme.n;
+      cpCommit();
+    });
+    $('cpBg').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      chatTheme.bgImage = null;
+      if (b.dataset.g) { chatTheme.bgGrad = b.dataset.g; } else { chatTheme.bg = b.dataset.s; chatTheme.bgGrad = null; }
+      cpCommit();
+    });
+    $('cpGallery').onclick = () => $('cpFile').click();
+    $('cpFile').addEventListener('change', e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const cv = document.createElement('canvas'), MAX = 800;
+          let w = img.width, h = img.height;
+          if (w > h) { if (w > MAX) { h *= MAX / w; w = MAX; } } else { if (h > MAX) { w *= MAX / h; h = MAX; } }
+          cv.width = w; cv.height = h;
+          cv.getContext('2d').drawImage(img, 0, 0, w, h);
+          chatTheme.bgImage = cv.toDataURL('image/jpeg', 0.6);
+          chatTheme.bgGrad = null;
+          cpCommit();
+          toast('Background updated');
+        };
+        img.src = ev.target.result;
+      };
+      r.readAsDataURL(f);
+      e.target.value = '';
+    });
+    $('cpRmImg').onclick = () => { chatTheme.bgImage = null; cpCommit(); };
+    $('cpDim').addEventListener('input', e => { chatTheme.dim = +e.target.value; cpCommit(); });
+
+    const pickColor = (target, title) => {
+      try { currentColorTarget = target; } catch (e) {}
+      const t = $('colorModalTitle');
+      if (t) t.textContent = title;
+      if (typeof renderColorGrid === 'function') renderColorGrid();
+      const pm = $('colorPaletteModal');
+      if (pm) pm.classList.add('active');
+    };
+    $('cpUserCol').onclick = () => pickColor('user', 'Select Your Bubble Color');
+    $('cpAiCol').onclick = () => pickColor('ai', 'Select AI Bubble Color');
+
+    $('cpShape').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { chatTheme.radius = +b.dataset.v; cpCommit(); } });
+    $('cpSize').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { chatTheme.fontSize = +b.dataset.v; cpCommit(); } });
+
+    $('cpReset').onclick = () => {
+      Object.keys(chatTheme).forEach(k => delete chatTheme[k]);
+      Object.assign(chatTheme, PRESETS[1], { bgImage: null, bgGrad: null, radius: 18, fontSize: 13, dim: 0 });
+      delete chatTheme.n;
+      cpCommit();
+      toast('Theme reset');
+    };
+    $('cpDone').onclick = () => m.classList.remove('active');
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('active'); });
+
+    // refresh the preview when the color palette closes
+    const pm = $('colorPaletteModal');
+    if (pm) new MutationObserver(() => { if (!pm.classList.contains('active')) { themeSave(); cpPreview(); } }).observe(pm, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(() => { if (m.classList.contains('active')) cpPreview(); }).observe(m, { attributes: true, attributeFilter: ['class'] });
+    cpPreview();
+  }
+  if (typeof applyChatTheme === 'function') {
+    const prevApply = applyChatTheme;
+    applyChatTheme = function () { prevApply.apply(this, arguments); applyExtra(); };
+  }
+
+  // ============================================================
+  // 6) ACHIEVEMENTS + LEVELS
+  // ============================================================
+  const BD = [
+    ['first', 'First Step', 'star', 'checks', 1], ['c100', 'Century', 'target', 'checks', 100], ['c500', 'Machine', 'bolt', 'checks', 500], ['c1000', 'Unstoppable', 'trophy', 'checks', 1000],
+    ['s3', '3 Day Streak', 'flame', 'best', 3], ['s7', '7 Day Streak', 'flame', 'best', 7], ['s14', 'Fortnight', 'flame', 'best', 14], ['s30', '30 Day Streak', 'gem', 'best', 30], ['s60', '60 Day Streak', 'gem', 'best', 60],
+    ['p10', '10 Perfect Days', 'trophy', 'perfect', 10], ['p25', '25 Perfect Days', 'trophy', 'perfect', 25], ['p50', '50 Perfect Days', 'trophy', 'perfect', 50],
+    ['w7', 'Hydration Hero', 'drop', 'water', 7], ['j7', 'Reflective', 'book', 'journal', 7], ['j30', 'Storyteller', 'book', 'journal', 30],
+    ['q7', 'Quit Warrior', 'shield', 'quit', 7], ['q30', 'Iron Will', 'shield', 'quit', 30], ['x1', 'Challenger', 'spin', 'spins', 1], ['x5', 'Daredevil', 'spin', 'spins', 5]
+  ];
+  const LEVELS = ['Rookie', 'Starter', 'Builder', 'Grinder', 'Warrior', 'Champion', 'Master', 'Legend', 'Mythic', 'Immortal'];
+  let achAll = lsGet('gritgo_ach_all', false);
+
+  function achStats() {
+    const H = habits(), keys = allKeys();
+    let checks = 0, perfect = 0, run = 0, best = 0;
+    keys.forEach(k => { const d = doneOn(k); checks += d; if (H.length && d === H.length) { perfect++; run++; best = Math.max(best, run); } else run = 0; });
+    const goal = (waterData && waterData.dailyGoal) || 2.5;
+    const water = Object.keys((waterData && waterData.logs) || {}).filter(k => waterData.logs[k] >= goal).length;
+    const journal = Object.keys(challengeData.notes || {}).filter(k => challengeData.notes[k]).length;
+    let quit = 0;
+    try { (quitData || []).forEach(q => { quit = Math.max(quit, Math.floor(Math.max(q.best || 0, Date.now() - q.start) / 86400000)); }); } catch (e) {}
+    return { checks, perfect, best, water, journal, quit, spins: lsGet('gritgo_spin_done', []).length };
+  }
+
+  function buildAch() {
+    const g = $('badgesGrid');
+    if (!g) return;
+    const sec = g.closest('.extras-section');
+    if (!sec || sec.dataset.ach) return;
+    sec.dataset.ach = '1';
+    sec.innerHTML = `
+      <div class="pp-hd"><div class="pp-h" style="--ac:#d6a1f0">${ic('trophy', 16)} Achievements</div><span id="achCount" style="font-size:10px;color:#9aa0a6;font-weight:bold"></span></div>
+      <div class="ac2-lv"><div class="ac2-hex" id="lvNum">1</div>
+        <div class="ac2-mid"><b id="lvName">Rookie</b><div class="ac2-bar"><i id="lvBar" style="width:0%"></i></div><small id="lvXp"></small></div></div>
+      <div id="badgesGrid"></div>
+      <button id="achMore" class="ac2-more" type="button"></button>
+      <div style="display:none"><span id="badge-first"></span><span id="badge-streak7"></span><span id="badge-streak30"></span><span id="badge-perfect10"></span></div>`;
+    $('achMore').onclick = () => { achAll = !achAll; lsSet('gritgo_ach_all', achAll); renderAch(); };
+    $('badgesGrid').addEventListener('click', e => {
+      const b = e.target.closest('[data-b]');
+      if (!b) return;
+      const d = BD.find(x => x[0] === b.dataset.b), s = achStats();
+      toast(`${d[1]}: ${Math.min(s[d[3]], d[4])} / ${d[4]}`);
+    });
+  }
+
+  function renderAch() {
+    if (!$('badgesGrid') || !$('lvNum')) return;
+    const s = achStats();
+    const seen = lsGet('gritgo_badges_seen', {});
+    const list = BD.map(d => ({ d, val: s[d[3]], on: s[d[3]] >= d[4] }));
+    const unlocked = list.filter(x => x.on).length;
+    list.filter(x => x.on && !seen[x.d[0]]).forEach(x => { seen[x.d[0]] = 1; if (Object.keys(seen).length > 1 || unlocked > 1) toast('Badge unlocked: ' + x.d[1]); });
+    lsSet('gritgo_badges_seen', seen);
+
+    const xp = s.checks * 10 + s.perfect * 50 + unlocked * 100 + s.water * 5 + s.journal * 15 + s.spins * 40 + s.quit * 8;
+    const L = 1 + Math.floor(Math.sqrt(xp / 120)), lo = 120 * (L - 1) * (L - 1), hi = 120 * L * L;
+    $('lvNum').textContent = L;
+    $('lvName').textContent = LEVELS[Math.min(L - 1, LEVELS.length - 1)];
+    $('lvBar').style.width = Math.round((xp - lo) / (hi - lo) * 100) + '%';
+    $('lvXp').textContent = `${xp} XP - ${hi - xp} to level ${L + 1}`;
+    $('achCount').textContent = `${unlocked} / ${BD.length} unlocked`;
+
+    const sorted = list.slice().sort((a, b) => (b.on - a.on) || (b.val / b.d[4] - a.val / a.d[4]));
+    const shown = achAll ? sorted : sorted.slice(0, 8);
+    $('badgesGrid').innerHTML = shown.map(x => `
+      <div class="bd ${x.on ? 'on' : ''}" data-b="${x.d[0]}">
+        ${ic(x.on ? x.d[2] : 'lock', 20)}<b>${x.d[1]}</b>
+        <div class="pr"><i style="width:${Math.min(100, Math.round(x.val / x.d[4] * 100))}%"></i></div>
+        <small>${Math.min(x.val, x.d[4])}/${x.d[4]}</small>
+      </div>`).join('');
+    $('achMore').textContent = achAll ? 'Show fewer' : `Show all ${BD.length} badges`;
+  }
+
+  // ============================================================
+  // 7) BACKUP FILE + NEXT UP
+  // ============================================================
+  function buildBackup() {
+    if ($('bkModal')) return;
+    const m = document.createElement('div');
+    m.id = 'bkModal';
+    m.className = 'modal-overlay';
+    m.innerHTML = `<div class="bk-sheet">
+        <h3>Backup file</h3>
+        <p id="bkInfo"></p>
+        <button id="bkDl" class="bk-btn" type="button">${ic('dl', 16)} Download backup file</button>
+        <button id="bkUp" class="bk-btn sec" type="button">${ic('up', 16)} Restore from file</button>
+        <input type="file" id="bkFile" accept=".json,application/json" style="display:none">
+        <button id="bkClose" class="bk-btn cl" type="button">Close</button>
+      </div>`;
+    document.body.appendChild(m);
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('active'); });
+    $('bkClose').onclick = () => m.classList.remove('active');
+    $('bkDl').onclick = downloadBackup;
+    $('bkUp').onclick = () => $('bkFile').click();
+    $('bkFile').addEventListener('change', async e => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      let obj;
+      try { obj = JSON.parse(await f.text()); } catch (err) { toast('Invalid file'); return; }
+      if (!obj || obj.app !== 'GRITGO' || !obj.data) { toast('This is not a GRITGO backup'); return; }
+      const msg = 'Restore this backup? It replaces ALL current data.';
+      const ok = typeof showCustomConfirm === 'function' ? await showCustomConfirm(msg) : confirm(msg);
+      if (!ok) return;
+      localStorage.clear();
+      Object.keys(obj.data).forEach(k => { try { localStorage.setItem(k, obj.data[k]); } catch (err) {} });
+      toast('Backup restored');
+      setTimeout(() => location.reload(), 900);
+    });
+  }
+  function bkInfo() {
+    const t = lsGet('gritgo_last_filebackup', 0), el = $('bkInfo');
+    if (!el) return;
+    el.textContent = 'Saves everything (habits, water, sleep, photos, trackers) into one file you can keep. ' +
+      (t ? 'Last backup: ' + new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'You have not made a backup file yet.');
+  }
+  function downloadBackup() {
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); data[k] = localStorage.getItem(k); }
+    const blob = new Blob([JSON.stringify({ app: 'GRITGO', version: 1, date: new Date().toISOString(), data })], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `gritgo-backup-${getDateKey()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    lsSet('gritgo_last_filebackup', Date.now());
+    toast('Backup file downloaded');
+    bkInfo();
+  }
+  function addBackupBtn() {
+    if ($('sidebarFileBkBtn')) return;
+    const ref = $('sidebarBackupBtn');
+    if (!ref) return;
+    const b = document.createElement('button');
+    b.id = 'sidebarFileBkBtn';
+    b.type = 'button';
+    b.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(0,229,255,.08);color:var(--app-accent,#00e5ff);border:1px solid var(--app-accent,#00e5ff);padding:8px;border-radius:10px;font-size:12px;font-weight:bold;cursor:pointer;margin-bottom:8px';
+    b.innerHTML = `${ic('dl', 14)} Backup File`;
+    b.onclick = () => {
+      const sb = $('sidebar'), so = $('sidebarOverlay');
+      if (sb) sb.classList.remove('open');
+      if (so) so.classList.remove('active');
+      buildBackup(); bkInfo();
+      $('bkModal').classList.add('active');
+    };
+    ref.insertAdjacentElement('afterend', b);
+  }
+  // gentle weekly reminder
+  setTimeout(() => {
+    try {
+      const last = lsGet('gritgo_last_filebackup', 0), nag = lsGet('gritgo_backup_nag', '');
+      if (habits().length && Date.now() - last > 7 * 864e5 && nag !== getDateKey()) {
+        lsSet('gritgo_backup_nag', getDateKey());
+        toast('Tip: save a backup file (Sidebar > Backup File)');
+      }
+    } catch (e) {}
+  }, 6000);
+
+  function nextUp() {
+    const app = $('mainApp');
+    if (!app || app.style.display === 'none') return;
+    const stats = app.querySelector('.stats');
+    if (!stats) return;
+    let el = $('nextUpStrip');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'nextUpStrip';
+      el.className = 'nu-strip';
+      stats.insertAdjacentElement('beforebegin', el);
+      el.addEventListener('click', () => { const t = document.querySelector('.today-section'); if (t) t.scrollIntoView({ behavior: 'smooth' }); });
+    }
+    const H = habits(), today = getDateKey();
+    if (!H.length || startK() > today) { el.style.display = 'none'; return; }
+    el.style.display = 'flex';
+    const l = logOf(today), left = H.filter(h => l[h.id] !== true);
+    let wp = 0;
+    try { wp = Math.min(100, Math.round(((waterData.logs[getWaterDateKey()] || 0) / waterData.dailyGoal) * 100)); } catch (e) {}
+    el.innerHTML = left.length
+      ? `<span class="nu-dot"></span><b>Next: ${esc(left[0].name)}</b><small>${left.length} left &middot; Water ${wp}%</small>`
+      : `<b>All habits done today</b><small>Water ${wp}%</small>`;
+  }
+
+  // ------------------------------------------------------------
+  // Hooks
+  // ------------------------------------------------------------
+  if (typeof renderExtras === 'function') {
+    const prevExtras = renderExtras;
+    renderExtras = function () {
+      prevExtras.apply(this, arguments);
+      try { buildJournal(); jnRefresh(); buildAch(); renderAch(); } catch (e) { console.log('Polish extras error:', e); }
+    };
+  }
+  if (typeof updateStats === 'function') {
+    const prevStats = updateStats;
+    updateStats = function () {
+      prevStats.apply(this, arguments);
+      try { cleanSpin(); nextUp(); } catch (e) {}
+    };
+  }
+
+  buildJournal();
+  buildChatTheme();
+  applyExtra();
+  addBackupBtn();
+  setTimeout(addBackupBtn, 1500);
+  setTimeout(nextUp, 800);
+  setInterval(nextUp, 5000);
+
+  console.log('Polish Pro loaded');
+})();
+</script>
+
+<!-- ============================================================
   FINAL A (GRITGO)
   Paste this <script> block at the very end of your file, before </html>.
 
