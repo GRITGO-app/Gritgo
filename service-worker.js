@@ -1,4 +1,4 @@
-const CACHE_NAME = "gritgo-v224";
+const CACHE_NAME = "gritgo-v250";
 const urlsToCache = [
   "test.html",
   "manifest.json",
