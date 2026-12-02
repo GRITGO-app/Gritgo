@@ -30098,6 +30098,124 @@ RULES: 24-hour HH:MM, blocks in order, no overlaps, inside the window, 5 to 12 b
   console.log('ZAYRON Final M initialized');
 })();
 </script>
+<!-- ============================================================
+  FINAL N (GRITGO)  -  paste AFTER final-l and final-m
+  1) Camera button takes the place of the Image button (same design).
+     Camera OFF = slash over the icon. Camera ON = slash gone, button glows aqua.
+  2) The Image button moves next to the three-dot button.
+  3) The reply inside the camera screen scrolls (tap the little bar above it to make it bigger).
+  All text inside the app is English.
+============================================================ -->
+<script>
+(function finalN() {
+  'use strict';
+  if (window.__finalNLoaded) return;
+  window.__finalNLoaded = true;
+
+  const $ = id => document.getElementById(id);
+  const safe = (name, fn) => { try { fn(); } catch (e) { console.log('Final N module failed:', name, e); } };
+
+  const st = document.createElement('style');
+  st.textContent = `
+    #camBtn{display:none!important}
+    #camToggleBtn{position:relative;transition:box-shadow .2s,border-color .2s,color .2s,background .2s}
+    #camToggleBtn svg{display:block;margin:0 auto}
+    #camToggleBtn.cam-on{border-color:var(--app-accent,#00e5ff)!important;color:var(--app-accent,#00e5ff)!important;background:rgba(var(--ac-rgb,0,229,255),.16)!important;box-shadow:0 0 14px rgba(var(--ac-rgb,0,229,255),.7),inset 0 0 8px rgba(var(--ac-rgb,0,229,255),.25)!important}
+    #aiModal button[data-gn-img="1"]{margin-left:10px}
+
+    #camPane .cam-bot{max-height:78%;display:flex;flex-direction:column}
+    #camPane .cam-reply{max-height:36vh!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+    #camPane .cam-reply.big{max-height:58vh!important}
+    .cam-handle{align-self:center;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.55);margin-bottom:6px;cursor:pointer;flex-shrink:0;display:none}
+    .cam-handle::before{content:"";position:absolute;left:-12px;right:-12px;top:-10px;bottom:-10px}
+    .cam-handle{position:relative}
+  `;
+  document.head.appendChild(st);
+
+  const CAM_PATH = '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>';
+  const camSvg = on => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CAM_PATH}${on ? '' : '<line x1="3" y1="21" x2="21" y2="3" stroke="#1a1f2e" stroke-width="5"/><line x1="3" y1="21" x2="21" y2="3"/>'}</svg>`;
+
+  function findImgBtn() {
+    const am = $('aiModal');
+    if (!am) return null;
+    const bs = [...am.querySelectorAll('button')].filter(b => !b.closest('#camPane') && !b.closest('#sessModal'));
+    let b = bs.find(x => /points="21 15 16 10 5 21"/.test(x.innerHTML));
+    if (b) return b;
+    // fallback: first icon-only button of the row that holds 5-6 icon buttons
+    const rows = [...am.querySelectorAll('div')].filter(d => { const k = [...d.children].filter(c => c.tagName === 'BUTTON'); return k.length >= 5 && k.length <= 7 && k.every(c => !c.textContent.trim()); });
+    return rows.length ? rows[0].querySelector('button') : null;
+  }
+  function dotsRow() {
+    const menu = $('quickDotMenu');
+    return menu ? (menu.closest('.quick-actions-row') || menu.parentElement) : null;
+  }
+
+  function rearrange() {
+    if ($('camToggleBtn')) return;
+    const img = findImgBtn(), row = dotsRow();
+    if (!img || !row || img.dataset.gnImg) return;
+    const slot = img.parentElement, origClass = img.className;
+    // camera button in the old image slot, same look
+    const cam = document.createElement('button');
+    cam.id = 'camToggleBtn';
+    cam.type = 'button';
+    cam.className = origClass;
+    cam.title = 'Camera';
+    cam.innerHTML = camSvg(false);
+    slot.insertBefore(cam, img);
+    // image button next to the three-dot button
+    const dots = [...row.querySelectorAll('button')].find(b => (b.innerHTML.match(/<circle/g) || []).length >= 3 && b !== img) || row.querySelector('button');
+    if (dots) {
+      img.className = dots.className;
+      img.dataset.gnImg = '1';
+      img.setAttribute('data-gn-img', '1');
+      dots.insertAdjacentElement('afterend', img);
+    }
+    cam.addEventListener('click', e => {
+      e.stopPropagation();
+      const pane = $('camPane');
+      if (pane && pane.classList.contains('on')) { const x = $('camX'); if (x) x.click(); }
+      else { const t = $('camBtn'); if (t) t.click(); }
+    });
+  }
+
+  let lastOn = null;
+  function syncState() {
+    const b = $('camToggleBtn');
+    if (!b) return;
+    const pane = $('camPane');
+    const on = !!(pane && pane.classList.contains('on'));
+    if (on === lastOn) return;
+    lastOn = on;
+    b.classList.toggle('cam-on', on);
+    b.innerHTML = camSvg(on);
+  }
+
+  function replyFix() {
+    const r = $('camReply');
+    if (!r) return;
+    const bot = r.parentElement;
+    if (bot && !bot.querySelector('.cam-handle')) {
+      const h = document.createElement('div');
+      h.className = 'cam-handle';
+      bot.insertBefore(h, r);
+      h.addEventListener('click', () => r.classList.toggle('big'));
+    }
+    const h = bot && bot.querySelector('.cam-handle');
+    if (h) h.style.display = r.style.display === 'none' ? 'none' : 'block';
+    // tidy table pipes from long replies
+    const txt = r.textContent;
+    if (r.dataset.raw !== txt && /\|/.test(txt)) {
+      const clean = txt.replace(/\|\s*\|+/g, '\n').replace(/\s*\|\s*/g, ' - ');
+      r.dataset.raw = clean;
+      r.textContent = clean;
+    } else if (r.dataset.raw !== txt) r.dataset.raw = txt;
+  }
+
+  setInterval(() => { safe('rearrange', rearrange); safe('state', syncState); safe('reply', replyFix); }, 500);
+  console.log('Final N loaded');
+})();
+</script>
   
 
 </html>
